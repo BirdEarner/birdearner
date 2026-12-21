@@ -20,8 +20,8 @@ import { useTheme } from "../context/ThemeContext";
 
 const PURPLE = "#7B2CFF";
 const placeholderImageURL = "https://picsum.photos/seed/";
-// Keep each home row short. The full list stays on the service listing screen.
-const HOME_ROW_LIMIT = 8;
+// Each home row holds up to this many services, one limit per category.
+const HOME_ROW_LIMIT = 100;
 
 
 
