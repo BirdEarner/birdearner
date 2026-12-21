@@ -2,6 +2,7 @@
 
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Platform } from "react-native";
+import { parseFreelancerServiceDetails, getSavedStartingPrice } from "../utils/servicePricing";
 
 // Dev backend address. This must be reachable FROM THE PHONE, so use the
 // machine's LAN IP (the phone and this machine must be on the same Wi-Fi).
@@ -1482,9 +1483,12 @@ class ApiService {
     };
 
     const items = parseArray(rawSelectedServices);
+    // Freelancer's own starting prices, keyed by service id.
+    const serviceDetails = parseFreelancerServiceDetails(rawSelectedServices);
 
     let catalog = [];
     let catalogMap = new Map();
+    let catalogLoaded = false;
     try {
       catalog = await this.getAllServices(null, undefined);
       if (Array.isArray(catalog)) {
@@ -1492,6 +1496,7 @@ class ApiService {
           if (s?.id) catalogMap.set(String(s.id), s);
           if (s?.name) catalogMap.set(String(s.name).toLowerCase().trim(), s);
         });
+        catalogLoaded = catalog.length > 0;
       }
     } catch (err) {
       console.warn("Could not load full service catalog for lookup:", err.message);
@@ -1505,13 +1510,16 @@ class ApiService {
 
         // Item is already a service object
         if (typeof item === "object" && item.name) {
+          const savedPrice =
+            getSavedStartingPrice(serviceDetails, item.id) ??
+            getSavedStartingPrice(serviceDetails, item.name);
           return {
             id: item.id || item.name,
             name: item.name,
             category: item.category || "FREELANCE",
             description: item.description || "",
             imageUrl: item.imageUrl || item.image || null,
-            price: item.price || item.startingPrice || 0,
+            price: savedPrice ?? (item.price || item.startingPrice || 0),
           };
         }
 
@@ -1519,21 +1527,38 @@ class ApiService {
         if (!rawId) return null;
 
         // Lookup in catalog map by ID or case-insensitive name
-        if (catalogMap.has(rawId)) return catalogMap.get(rawId);
-        if (catalogMap.has(rawId.toLowerCase())) return catalogMap.get(rawId.toLowerCase());
+        const catalogMatch = catalogMap.get(rawId) || catalogMap.get(rawId.toLowerCase());
+        if (catalogMatch) {
+          const savedPrice =
+            getSavedStartingPrice(serviceDetails, catalogMatch.id) ??
+            getSavedStartingPrice(serviceDetails, rawId);
+          return {
+            ...catalogMatch,
+            price: savedPrice ?? (catalogMatch.price || catalogMatch.startingPrice || 0),
+          };
+        }
 
         // Try API fetch by ID
         try {
           const fetched = await this.getServiceById(rawId);
-          if (fetched && !fetched.isMissing) return fetched;
+          if (fetched && !fetched.isMissing) {
+            const savedPrice =
+              getSavedStartingPrice(serviceDetails, fetched.id) ??
+              getSavedStartingPrice(serviceDetails, rawId);
+            return { ...fetched, price: savedPrice ?? (fetched.price || fetched.startingPrice || 0) };
+          }
         } catch (err) {
           console.warn(`Failed to fetch service by ID ${rawId}:`, err.message);
         }
 
-        // Check if rawId is a UUID or suggested ID
-        const isUUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(rawId) || rawId.startsWith("suggested:");
+        const isSuggested = rawId.startsWith("suggested:");
+        const isUUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(rawId);
 
-        const displayName = isUUID
+        // Plain service id missing from the loaded master list = old/deleted service.
+        // Skip it so the UI does not show a placeholder card with no real name.
+        if (isUUID && !isSuggested && catalogLoaded) return null;
+
+        const displayName = isUUID || isSuggested
           ? (typeof item === "object" && item.name ? item.name : "Service")
           : (typeof item === "string" ? item : (item.name || "Service"));
 
@@ -1544,7 +1569,9 @@ class ApiService {
           category: "FREELANCE",
           description: "",
           imageUrl: typeof item === "object" ? (item.imageUrl || item.image || null) : null,
-          price: typeof item === "object" ? (item.price || item.startingPrice || 0) : 0,
+          price:
+            getSavedStartingPrice(serviceDetails, rawId) ??
+            (typeof item === "object" ? (item.price || item.startingPrice || 0) : 0),
         };
       })
     );

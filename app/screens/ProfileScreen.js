@@ -724,7 +724,9 @@ function ServicesTab({ uiStyles, services, onServicePress }) {
   return (
     <View style={uiStyles.section}>
       {services.length ? (
-        services.map((service) => (
+        services.map((service) => {
+          const price = Number(service.price || service.pricing?.price || service.startingPrice || service.budget || 0);
+          return (
           <TouchableOpacity
             key={service.id || service.name}
             style={uiStyles.serviceCard}
@@ -746,14 +748,15 @@ function ServicesTab({ uiStyles, services, onServicePress }) {
                 {service.name}
               </Text>
               <View style={uiStyles.servicePriceRow}>
-                <Text style={uiStyles.fromPrefix}>From </Text>
+                {price > 0 && <Text style={uiStyles.fromPrefix}>Starts from </Text>}
                 <Text style={uiStyles.priceText}>
-                  ₹{service.price || service.pricing?.price || service.startingPrice || service.budget || 0}
+                  {price > 0 ? `₹${price.toLocaleString("en-IN")}` : "Not set"}
                 </Text>
               </View>
             </View>
           </TouchableOpacity>
-        ))
+          );
+        })
       ) : (
         <EmptyState uiStyles={uiStyles} icon="design-services" title="No services added yet" />
       )}

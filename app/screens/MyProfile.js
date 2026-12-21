@@ -561,8 +561,21 @@ export default function ProfileScreen({ navigation }) {
 
               {activeTab === "Services" && (
                 <View>
+                  <View style={styles.servicesHeader}>
+                    <Text style={styles.servicesHeaderTitle}>Services</Text>
+                    <TouchableOpacity
+                      style={styles.servicesEditButton}
+                      onPress={() => navigation.navigate("EditServices")}
+                      activeOpacity={0.8}
+                    >
+                      <MaterialIcons name="edit" size={15} color={isDark ? "#C4B5FD" : PURPLE} />
+                      <Text style={styles.servicesEditButtonText}>Edit</Text>
+                    </TouchableOpacity>
+                  </View>
                   {userServices.length ? (
-                    userServices.map((service) => (
+                    userServices.map((service) => {
+                      const price = Number(service.price || service.pricing?.price || service.startingPrice || service.budget || 0);
+                      return (
                       <View key={service.id || service.name} style={styles.serviceCard}>
                         <View style={styles.serviceImageWrap}>
                           {service.imageUrl ? (
@@ -577,14 +590,15 @@ export default function ProfileScreen({ navigation }) {
                         <View style={styles.serviceBody}>
                           <Text style={styles.serviceTitle} numberOfLines={2}>{service.name}</Text>
                           <View style={styles.servicePriceRow}>
-                            <Text style={styles.fromPrefix}>From </Text>
+                            {price > 0 && <Text style={styles.fromPrefix}>Starts from </Text>}
                             <Text style={styles.priceText}>
-                              ₹{service.price || service.pricing?.price || service.startingPrice || service.budget || 0}
+                              {price > 0 ? `₹${price.toLocaleString("en-IN")}` : "Not set"}
                             </Text>
                           </View>
                         </View>
                       </View>
-                    ))
+                      );
+                    })
                   ) : (
                     <Text style={styles.emptyText}>No services added yet</Text>
                   )}
@@ -1035,6 +1049,34 @@ const getStyles = (currentTheme) => {
       borderTopWidth: 1,
       borderTopColor: border,
       marginBottom: 8,
+    },
+    servicesHeader: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      marginTop: 18,
+      marginBottom: 10,
+    },
+    servicesHeaderTitle: {
+      color: text,
+      fontSize: 18,
+      fontWeight: "700",
+    },
+    servicesEditButton: {
+      flexDirection: "row",
+      alignItems: "center",
+      paddingHorizontal: 12,
+      paddingVertical: 6,
+      borderRadius: 16,
+      borderWidth: 1,
+      borderColor: isDark ? "#4C3A6B" : "#E9D5FF",
+      backgroundColor: isDark ? "#2A2140" : "#F5EEFF",
+    },
+    servicesEditButtonText: {
+      color: isDark ? "#C4B5FD" : PURPLE,
+      fontSize: 13,
+      fontWeight: "600",
+      marginLeft: 4,
     },
     serviceCard: {
       borderRadius: 14,

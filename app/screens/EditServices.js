@@ -22,6 +22,11 @@ import {
   filterServicesByWorkType,
   serviceWorkTypeOf,
 } from "../utils/marketplaceUtils";
+import {
+  getMinimumStartingPrice,
+  parseFreelancerServiceDetails,
+  formatRupees,
+} from "../utils/servicePricing";
 
 const MIN_SERVICES = 1;
 const MAX_SERVICES = 5;
@@ -34,6 +39,10 @@ const EditServicesScreen = ({ navigation }) => {
   const [selectedIds, setSelectedIds] = useState([]);
   // Services of the other work type are kept as they are when saving
   const [otherTypeIds, setOtherTypeIds] = useState([]);
+  // Starting price typed by the freelancer, keyed by service id
+  const [priceInputs, setPriceInputs] = useState({});
+  // Saved starting prices of all services (used to keep the other type's prices)
+  const [savedDetails, setSavedDetails] = useState({});
   const [searchQuery, setSearchQuery] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -56,6 +65,16 @@ const EditServicesScreen = ({ navigation }) => {
             .filter((s) => workType && serviceWorkTypeOf(s) !== workType)
             .map((s) => String(s.id))
         );
+        const details = parseFreelancerServiceDetails(userProfile || userData);
+        setSavedDetails(details);
+        const initialPrices = {};
+        Object.entries(details).forEach(([id, entry]) => {
+          const price = Number(entry?.price);
+          if (Number.isFinite(price) && price > 0) {
+            initialPrices[String(id)] = String(Math.round(price));
+          }
+        });
+        setPriceInputs(initialPrices);
       } catch (error) {
         console.warn("Could not load services:", error?.message);
         Toast.show({ type: "error", text1: "Error", text2: "Failed to load services", position: "top" });
@@ -105,6 +124,34 @@ const EditServicesScreen = ({ navigation }) => {
       showError(`Select between ${MIN_SERVICES} and ${MAX_SERVICES} services.`);
       return;
     }
+    // Each selected service needs its own starting price, not below the
+    // minimum allowed budget set on that service in the service master list.
+    const serviceDetails = {};
+    for (const id of selectedIds) {
+      const service = catalog.find((s) => String(s.id) === id);
+      if (!service) continue;
+      const min = getMinimumStartingPrice(service);
+      const raw = String(priceInputs[id] ?? "").trim();
+      const price = Number(raw);
+      if (!raw || !Number.isFinite(price) || !Number.isInteger(price) || price <= 0) {
+        showError(`Enter a starting price for ${service.name}.`);
+        return;
+      }
+      if (price < min) {
+        showError(`${service.name} needs a starting price of at least ${formatRupees(min)}.`);
+        return;
+      }
+      serviceDetails[id] = { price };
+    }
+    // Services of the other type keep their saved prices.
+    otherTypeIds.forEach((id) => {
+      const entry = savedDetails[id];
+      const price = Number(entry?.price);
+      if (!serviceDetails[id] && Number.isFinite(price) && price > 0) {
+        serviceDetails[id] = { price: Math.round(price) };
+        if (entry?.imageUrl) serviceDetails[id].imageUrl = entry.imageUrl;
+      }
+    });
     const freelancerId = userProfile?.id || userData?.freelancer?.id;
     if (!freelancerId) {
       showError("Freelancer profile not found.");
@@ -114,6 +161,7 @@ const EditServicesScreen = ({ navigation }) => {
     try {
       await apiService.updateFreelancerProfile(freelancerId, {
         selectedServices: [...otherTypeIds, ...selectedIds],
+        serviceDetails,
       });
       if (refreshUserData) await refreshUserData();
       Toast.show({ type: "success", text1: "Services Updated", text2: "Your services were saved.", position: "top" });
@@ -175,6 +223,44 @@ const EditServicesScreen = ({ navigation }) => {
                     </View>
                   ))}
                 </View>
+              </View>
+            )}
+
+            {selectedServices.length > 0 && (
+              <View style={styles.priceSection}>
+                <Text style={styles.selectedServicesTitle}>Your starting price for each service</Text>
+                <Text style={styles.priceHint}>
+                  Set your own starting budget for each service. It must not be less than the minimum allowed for that service.
+                </Text>
+                {selectedServices.map((service) => {
+                  const id = String(service.id);
+                  const min = getMinimumStartingPrice(service);
+                  return (
+                    <View key={id} style={styles.priceRow}>
+                      <View style={{ flex: 1, marginRight: 10 }}>
+                        <Text style={styles.serviceItemName} numberOfLines={2}>{service.name}</Text>
+                        <Text style={styles.minBudgetText}>
+                          Minimum allowed: {formatRupees(min)}
+                        </Text>
+                      </View>
+                      <View style={styles.priceInputBox}>
+                        <Text style={styles.priceCurrency}>₹</Text>
+                        <TextInput
+                          style={styles.priceInput}
+                          value={priceInputs[id] ?? ""}
+                          onChangeText={(text) => {
+                            const digits = String(text).replace(/[^0-9]/g, "");
+                            setPriceInputs((prev) => ({ ...prev, [id]: digits }));
+                          }}
+                          keyboardType="number-pad"
+                          placeholder={String(min)}
+                          placeholderTextColor="#A098AE"
+                          maxLength={9}
+                        />
+                      </View>
+                    </View>
+                  );
+                })}
               </View>
             )}
 
@@ -362,6 +448,56 @@ const styles = StyleSheet.create({
   },
   tagRemoveBtn: {
     padding: 2,
+  },
+  priceSection: {
+    marginTop: 4,
+    marginBottom: 14,
+  },
+  priceHint: {
+    fontSize: 12,
+    color: "#8E8EA9",
+    lineHeight: 17,
+    marginBottom: 10,
+  },
+  priceRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "#FAFAFC",
+    borderWidth: 1,
+    borderColor: "#E9E3F4",
+    borderRadius: 14,
+    padding: 12,
+    marginBottom: 8,
+  },
+  minBudgetText: {
+    fontSize: 12,
+    color: "#6D28D9",
+    marginTop: 2,
+  },
+  priceInputBox: {
+    flexDirection: "row",
+    alignItems: "center",
+    borderWidth: 1,
+    borderColor: "#D4C5ED",
+    borderRadius: 10,
+    paddingHorizontal: 10,
+    minWidth: 96,
+    height: 42,
+    backgroundColor: "#FFFFFF",
+  },
+  priceCurrency: {
+    fontSize: 14,
+    fontWeight: "700",
+    color: "#1F1D2B",
+    marginRight: 4,
+  },
+  priceInput: {
+    flex: 1,
+    fontSize: 14,
+    fontWeight: "600",
+    color: "#1F1D2B",
+    paddingVertical: 6,
+    textAlign: "right",
   },
   infoBannerBox: {
     flexDirection: "row",
