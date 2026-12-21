@@ -585,9 +585,7 @@ const ClientHomeScreen = () => {
             snapToInterval={PROMO_WIDTH + 12}
             snapToAlignment="start"
           >
-            {[displayBanners.find((promo) => promo.imageUrl) || displayBanners[0]]
-              .filter(Boolean)
-              .map((promo) => {
+            {displayBanners.map((promo) => {
               const onBannerPress = () =>
                 promo.isScratchOffer
                   ? setScratchModalId(promo.id)
