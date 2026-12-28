@@ -27,6 +27,10 @@ import {
   parseFreelancerServiceDetails,
   formatRupees,
 } from "../utils/servicePricing";
+import {
+  useResultsAboveKeyboard,
+  getSearchBottomOffset,
+} from "../hooks/useResultsAboveKeyboard";
 
 const MIN_SERVICES = 1;
 const MAX_SERVICES = 5;
@@ -46,6 +50,10 @@ const EditServicesScreen = ({ navigation }) => {
   const [searchQuery, setSearchQuery] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+
+  // Keeps the search results list above the keyboard instead of behind it
+  const { containerRef, onContainerLayout, maxHeight: resultsMaxHeight, remeasure } =
+    useResultsAboveKeyboard();
 
   useEffect(() => {
     let active = true;
@@ -178,7 +186,11 @@ const EditServicesScreen = ({ navigation }) => {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: "#2E0854" }}>
       <LinearGradient colors={["#2B0855", "#3B0A75", "#160233"]} style={{ flex: 1 }}>
-        <KeyboardAwareScrollView contentContainerStyle={styles.scrollContainer} keyboardShouldPersistTaps="handled">
+        <KeyboardAwareScrollView
+          contentContainerStyle={styles.scrollContainer}
+          keyboardShouldPersistTaps="handled"
+          bottomOffset={getSearchBottomOffset()}
+        >
           <View style={styles.headerNavSection}>
             <TouchableOpacity style={styles.backIconButton} onPress={() => navigation.goBack()} activeOpacity={0.7}>
               <ArrowLeft size={24} color="#FFFFFF" />
@@ -204,6 +216,7 @@ const EditServicesScreen = ({ navigation }) => {
                 placeholder="Search services (e.g. Graphic Design, Web Dev)..."
                 value={searchQuery}
                 onChangeText={setSearchQuery}
+                onFocus={remeasure}
                 autoCapitalize="none"
               />
             </View>
@@ -267,48 +280,50 @@ const EditServicesScreen = ({ navigation }) => {
             {loading ? (
               <SafeSpinner size="large" color="#6D28D9" style={{ marginVertical: 20 }} />
             ) : (
-              <KeyboardAwareScrollView style={{ maxHeight: 320, marginVertical: 10 }} nestedScrollEnabled showsVerticalScrollIndicator>
-                {searchQuery.trim() === "" ? (
-                  <View style={styles.infoBannerBox}>
-                    <Info size={18} color="#7C3AED" style={{ marginRight: 8 }} />
-                    <Text style={styles.infoBannerText}>
-                      {workType === "onsite"
-                        ? "Showing on-site (Household) services. Type keywords to search and add services to your profile."
-                        : "Showing remote (Freelance) services. Type keywords to search and add services to your profile."}
-                    </Text>
-                  </View>
-                ) : filteredCatalog.length === 0 ? (
-                  <View style={styles.noResultsBox}>
-                    <Text style={styles.noResultsTitle}>No services found for "{searchQuery}"</Text>
-                  </View>
-                ) : (
-                  filteredCatalog.map((service) => {
-                    const isSelected = selectedIds.includes(String(service.id));
-                    return (
-                      <TouchableOpacity
-                        key={String(service.id)}
-                        style={[styles.serviceCardItem, isSelected && styles.serviceCardItemSelected]}
-                        onPress={() => toggleService(service)}
-                        activeOpacity={0.7}
-                      >
-                        <View style={{ flex: 1, marginRight: 10 }}>
-                          <Text style={[styles.serviceItemName, isSelected && styles.purpleTextBold]}>
-                            {service.name}
-                          </Text>
-                          {!!service.description && (
-                            <Text style={styles.serviceItemDesc} numberOfLines={2}>
-                              {service.description}
+              <View ref={containerRef} onLayout={onContainerLayout} style={{ marginVertical: 10 }}>
+                <KeyboardAwareScrollView style={{ maxHeight: resultsMaxHeight }} nestedScrollEnabled showsVerticalScrollIndicator>
+                  {searchQuery.trim() === "" ? (
+                    <View style={styles.infoBannerBox}>
+                      <Info size={18} color="#7C3AED" style={{ marginRight: 8 }} />
+                      <Text style={styles.infoBannerText}>
+                        {workType === "onsite"
+                          ? "Showing on-site (Household) services. Type keywords to search and add services to your profile."
+                          : "Showing remote (Freelance) services. Type keywords to search and add services to your profile."}
+                      </Text>
+                    </View>
+                  ) : filteredCatalog.length === 0 ? (
+                    <View style={styles.noResultsBox}>
+                      <Text style={styles.noResultsTitle}>No services found for "{searchQuery}"</Text>
+                    </View>
+                  ) : (
+                    filteredCatalog.map((service) => {
+                      const isSelected = selectedIds.includes(String(service.id));
+                      return (
+                        <TouchableOpacity
+                          key={String(service.id)}
+                          style={[styles.serviceCardItem, isSelected && styles.serviceCardItemSelected]}
+                          onPress={() => toggleService(service)}
+                          activeOpacity={0.7}
+                        >
+                          <View style={{ flex: 1, marginRight: 10 }}>
+                            <Text style={[styles.serviceItemName, isSelected && styles.purpleTextBold]}>
+                              {service.name}
                             </Text>
-                          )}
-                        </View>
-                        <View style={[styles.checkboxCircle, isSelected && styles.checkboxCircleSelected]}>
-                          {isSelected && <Check size={14} color="#FFFFFF" />}
-                        </View>
-                      </TouchableOpacity>
-                    );
-                  })
-                )}
-              </KeyboardAwareScrollView>
+                            {!!service.description && (
+                              <Text style={styles.serviceItemDesc} numberOfLines={2}>
+                                {service.description}
+                              </Text>
+                            )}
+                          </View>
+                          <View style={[styles.checkboxCircle, isSelected && styles.checkboxCircleSelected]}>
+                            {isSelected && <Check size={14} color="#FFFFFF" />}
+                          </View>
+                        </TouchableOpacity>
+                      );
+                    })
+                  )}
+                </KeyboardAwareScrollView>
+              </View>
             )}
 
             <View style={styles.buttonRow}>

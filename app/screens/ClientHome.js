@@ -32,6 +32,7 @@ import { format, isValid } from "date-fns";
 import { useNavigation } from "@react-navigation/native";
 import { useAuth } from "../context/NewAuthContext";
 import { useTheme } from "../context/ThemeContext";
+import { useKeyboard } from "../context/KeyboardContext";
 import apiService from "../lib/apiService";
 import { splitJobAttachments } from "../lib/jobAttachments";
 import ClientHomeServiceFinder from "../components/ClientHomeServiceFinder";
@@ -153,12 +154,40 @@ const ClientHomeScreen = () => {
   const [headerBottom, setHeaderBottom] = useState(0);
 
   const servicesRef = useRef(null);
+  const mainScrollRef = useRef(null);
+  const servicesSectionRef = useRef(null);
+  const scrollOffsetRef = useRef(0);
+  const { isKeyboardVisible } = useKeyboard();
   const { userData, userProfile } = useAuth();
 
   useEffect(() => {
     const clientProfile = userData?.client || (userProfile?.organizationType || userProfile?.companyName ? userProfile : null);
     setProfilePercentage(getClientProfileCompletion(userData, clientProfile));
   }, [userData, userProfile]);
+
+  // While searching with the keyboard open, bring the service results up so they
+  // start below the header instead of sitting behind the keyboard.
+  useEffect(() => {
+    if (!search.trim() || !isKeyboardVisible) return undefined;
+
+    const timer = setTimeout(() => {
+      const section = servicesSectionRef.current;
+      const scroller = mainScrollRef.current;
+      if (!section || !scroller || typeof scroller.scrollTo !== "function") return;
+
+      section.measureInWindow((_x, y) => {
+        // Only ever push content up - leave it alone if it is already on screen
+        const delta = headerBottom + 8 - y;
+        if (delta <= 8) return;
+        scroller.scrollTo({
+          y: Math.max(0, scrollOffsetRef.current + delta),
+          animated: true,
+        });
+      });
+    }, 150);
+
+    return () => clearTimeout(timer);
+  }, [search, isKeyboardVisible, headerBottom]);
   const navigation = useNavigation();
   const { theme, themeStyles } = useTheme();
   const currentTheme = themeStyles[theme];
@@ -560,9 +589,14 @@ const ClientHomeScreen = () => {
       )}
 
       <KeyboardAwareScrollView
+        ref={mainScrollRef}
         style={styles.mainScroll}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.scrollContent}
+        scrollEventThrottle={16}
+        onScroll={(e) => {
+          scrollOffsetRef.current = e.nativeEvent.contentOffset.y;
+        }}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
@@ -666,7 +700,9 @@ const ClientHomeScreen = () => {
         </View>
 
         {/* Service lists */}
-        <ClientHomeServiceFinder ref={servicesRef} search={search} />
+        <View ref={servicesSectionRef}>
+          <ClientHomeServiceFinder ref={servicesRef} search={search} />
+        </View>
 
         {/* Ongoing jobs */}
         <View style={styles.section}>

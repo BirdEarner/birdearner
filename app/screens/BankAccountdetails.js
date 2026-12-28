@@ -30,6 +30,7 @@ import {
 import Toast from "react-native-toast-message";
 import apiService from "../lib/apiService";
 import { useTheme } from "../context/ThemeContext";
+import { useKeyboard } from "../context/KeyboardContext";
 import { INDIAN_BANKS, IFSC_PATTERN } from "../lib/indianBanks";
 
 const ACCOUNT_NUMBER_PATTERN = /^\d{9,18}$/;
@@ -49,6 +50,8 @@ const BankAccountDetailsScreen = ({ navigation }) => {
   const [submitAttempted, setSubmitAttempted] = useState(false);
 
   const { theme, themeStyles } = useTheme();
+  // Lifts the bank picker sheet above the keyboard so its search results stay visible
+  const { keyboardHeight } = useKeyboard();
   const currentTheme = themeStyles[theme];
   const iconColor = theme === "dark" ? "#C4B5FD" : (currentTheme.primary || "#4B0082");
   const buttonColor = theme === "dark" ? "#762BAD" : (currentTheme.primary || "#350F6A");
@@ -306,7 +309,7 @@ const BankAccountDetailsScreen = ({ navigation }) => {
         animationType="slide"
         onRequestClose={() => setBankModalVisible(false)}
       >
-        <View style={styles.modalOverlay}>
+        <View style={[styles.modalOverlay, { paddingBottom: keyboardHeight }]}>
           <View style={styles.modalSheet}>
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>Select your bank</Text>
