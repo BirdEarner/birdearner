@@ -113,10 +113,11 @@ app/
 
 ### `<JobsMap />`
 **Purpose**: MapView displaying jobs and user location
-**Props**: `{ location, distance, jobs, mapRef }`
+**Props**: `{ location, distance, jobs, mapRef, onMyLocationPress, locating }`
 **Features**:
 - Color-coded markers by priority
-- User location with radius circle
+- User location with radius circle + "you are here" dot
+- Floating "go to my location" button (re-centers the map, requests a fix when missing)
 - Google Maps integration
 - Platform-specific providers
 

@@ -43,6 +43,7 @@ const MarketplaceScreen = ({ navigation }) => {
 
   // Custom Hooks
   const { location, getLocation } = useLocation();
+  const [locating, setLocating] = useState(false); // "Go to my location" loading state
   const {
     jobs,
     loading,
@@ -125,6 +126,16 @@ const MarketplaceScreen = ({ navigation }) => {
     navigation.navigate("EditServices");
   };
 
+  // "Go to my location" — fetch a fresh fix when we don't have one yet
+  const handleMyLocationPress = async () => {
+    setLocating(true);
+    try {
+      return await getLocation();
+    } finally {
+      setLocating(false);
+    }
+  };
+
   const handleViewJobs = () => {
     navigation.navigate("MarketplaceJobs", {
       location,
@@ -188,6 +199,8 @@ const MarketplaceScreen = ({ navigation }) => {
           location={location}
           distance={distance}
           jobs={jobs}
+          onMyLocationPress={handleMyLocationPress}
+          locating={locating}
         />
 
         {/* View Jobs Button */}
