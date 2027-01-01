@@ -465,7 +465,7 @@ const ClientSignup = ({ navigation, route }) => {
         showToast(
           "error",
           "Validation Error",
-          result?.error?.errors[0]?.message
+          result?.error?.issues[0]?.message
         );
         setIsLoading(false);
         return;

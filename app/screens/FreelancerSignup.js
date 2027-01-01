@@ -1183,7 +1183,7 @@ const FreelancerSignup = ({ navigation, route }) => {
       const result = schema.safeParse(formToValidate);
       if (!result.success) {
         setIsLoading(false);
-        showToast("error", "Validation Error", result.error.errors[0].message);
+        showToast("error", "Validation Error", result.error.issues[0].message);
         return;
       }
     }
