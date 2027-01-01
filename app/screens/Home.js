@@ -113,6 +113,8 @@ const HomeScreen = () => {
   const [CompletedOrders, setCompletedOrders] = useState(0);
   const [activeOrders, setActiveOrders] = useState(0);
   const [cancelledOrders, setCancelledOrdersOrders] = useState(0);
+  const [earningsAllTime, setEarningsAllTime] = useState(null);
+  const [earningsMonth, setEarningsMonth] = useState(null);
   // Profile stats (level, success score, rating, flags, response rate) from the same API the overview page uses
   const [profileStats, setProfileStats] = useState(null);
   const successScore = profileStats?.stats?.successScore ?? 0;
@@ -138,8 +140,18 @@ const HomeScreen = () => {
       setActiveOrders(0);
       setCompletedOrders(0);
       if (userData?.id) {
-        const stats = await apiService.getFreelancerStats(userData.id, "All Time");
+        const [stats, allTime, month, orders] = await Promise.all([
+          apiService.getFreelancerStats(userData.id, "All Time"),
+          apiService.getFreelancerEarnings(userData.id, "All Time"),
+          apiService.getFreelancerEarnings(userData.id, "This Month"),
+          apiService.getFreelancerOrders(userData.id, "All Time"),
+        ]);
         setProfileStats(stats || null);
+        setEarningsAllTime(allTime || null);
+        setEarningsMonth(month || null);
+        setCompletedOrders(Number(orders?.summary?.completedOrders?.count) || 0);
+        setActiveOrders(Number(orders?.summary?.activeOrders?.count) || 0);
+        setCancelledOrdersOrders(Number(orders?.summary?.cancelledOrders) || 0);
       }
     } catch (error) {
       console.error("Error fetching profile stats in Home:", error);
@@ -337,7 +349,7 @@ const HomeScreen = () => {
             <StatItem
               icon={<Wallet size={18} color="#6B21A8" weight="fill" />}
               iconBg="#F3E8FF"
-              value={`Rs. ${formatAmount(0)}`}
+              value={`Rs. ${formatAmount(Number(earningsAllTime?.summary?.totalEarnings) || 0)}`}
               label="Total Earnings"
               styles={styles}
             />
@@ -345,7 +357,7 @@ const HomeScreen = () => {
             <StatItem
               icon={<CreditCard size={18} color="#16A34A" weight="fill" />}
               iconBg="#DCFCE7"
-              value={`Rs. ${formatAmount(0)}`}
+              value={`Rs. ${formatAmount(Number(earningsMonth?.summary?.totalEarnings) || 0)}`}
               label="Monthly Earnings"
               styles={styles}
             />
@@ -353,7 +365,7 @@ const HomeScreen = () => {
             <StatItem
               icon={<Clock size={18} color="#EA580C" weight="fill" />}
               iconBg="#FFEDD5"
-              value={`Rs. ${formatAmount(0)}`}
+              value={`Rs. ${formatAmount(Number(earningsAllTime?.summary?.outstanding) || 0)}`}
               label="Outstanding"
               styles={styles}
             />
@@ -361,7 +373,7 @@ const HomeScreen = () => {
             <StatItem
               icon={<ArrowCircleUp size={18} color="#DC2626" weight="fill" />}
               iconBg="#FEE2E2"
-              value={`Rs. ${formatAmount(0)}`}
+              value={`Rs. ${formatAmount(Number(earningsAllTime?.summary?.withdrawn) || 0)}`}
               label="Withdrawal"
               styles={styles}
             />

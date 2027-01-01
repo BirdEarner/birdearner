@@ -110,13 +110,38 @@ const OrdersOverview = ({ navigation }) => {
           </TouchableOpacity>
         </View>
 
-        <View style={[styles.emptyStateContainer, { backgroundColor: currentTheme.cardBackground }]}>
-          <View style={styles.emptyStateIllustration}>
-            <ClipboardText size={64} color="#E5D5FF" weight="fill" />
+        {ordersData?.recentOrders?.length > 0 ? (
+          <View style={[styles.listContainer, styles.recentList, { backgroundColor: currentTheme.cardBackground }]}>
+            {ordersData.recentOrders.map((order, index) => (
+              <View
+                key={order.id || index}
+                style={[
+                  styles.recentOrderItem,
+                  index < ordersData.recentOrders.length - 1 && styles.analyticsBorder,
+                  isDark && index < ordersData.recentOrders.length - 1 && { borderBottomColor: '#374151' },
+                ]}
+              >
+                <View style={styles.recentOrderLeft}>
+                  <Text style={[styles.recentOrderTitle, { color: currentTheme.text }]} numberOfLines={1}>
+                    {order.jobTitle || 'Order'}
+                  </Text>
+                  <Text style={styles.recentOrderStatus}>{order.jobStatus || 'Unknown'}</Text>
+                </View>
+                <Text style={[styles.analyticsValue, { color: isDark ? '#FFF' : '#762BAD' }]}>
+                  Rs. {Number(order.budgetAmount || 0)}
+                </Text>
+              </View>
+            ))}
           </View>
-          <Text style={[styles.emptyStateTitle, { color: currentTheme.text }]}>No orders yet</Text>
-          <Text style={styles.emptyStateSubtitle}>Once you start receiving orders, they will appear here.</Text>
-        </View>
+        ) : (
+          <View style={[styles.emptyStateContainer, { backgroundColor: currentTheme.cardBackground }]}>
+            <View style={styles.emptyStateIllustration}>
+              <ClipboardText size={64} color="#E5D5FF" weight="fill" />
+            </View>
+            <Text style={[styles.emptyStateTitle, { color: currentTheme.text }]}>No orders yet</Text>
+            <Text style={styles.emptyStateSubtitle}>Once you start receiving orders, they will appear here.</Text>
+          </View>
+        )}
 
       </ScrollView>
 
@@ -375,6 +400,29 @@ const styles = StyleSheet.create({
   analyticsValue: {
     fontSize: 16,
     fontWeight: 'bold',
+  },
+  recentList: {
+    paddingVertical: 4,
+  },
+  recentOrderItem: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: 14,
+  },
+  recentOrderLeft: {
+    flex: 1,
+    marginRight: 12,
+    minWidth: 0,
+  },
+  recentOrderTitle: {
+    fontSize: 14,
+    fontWeight: 'bold',
+    marginBottom: 2,
+  },
+  recentOrderStatus: {
+    fontSize: 11,
+    color: '#6B7280',
   },
   emptyStateContainer: {
     borderRadius: 16,
